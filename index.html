@@ -1,0 +1,1517 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Karanlık Köprü</title>
+    <!-- Modern Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #fbbf24;
+            --danger: #ef4444;
+            --dark-overlay: rgba(2, 6, 23, 0.9);
+            --glass: rgba(255, 255, 255, 0.05);
+            --border: rgba(255, 255, 255, 0.1);
+        }
+
+        /* Tüm elementler için kutu modelini düzelt */
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
+        body { 
+            margin: 0; 
+            overflow: hidden; 
+            background-color: #020617; 
+            font-family: 'Montserrat', sans-serif; 
+            color: white;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* --- ORIENTATION LOCK (MOBİL) --- */
+        #orientation-lock {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; 
+            width: 100vw; 
+            height: 100vh; /* Fallback */
+            height: 100dvh; /* Mobil tarayıcılar için dinamik yükseklik */
+            background: #0f172a;
+            z-index: 9999;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            color: var(--primary);
+            padding: 20px;
+        }
+
+        .rotate-container {
+            width: 100px;
+            height: 100px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .rotate-icon {
+            width: 50px; 
+            height: 85px;
+            border: 4px solid var(--primary);
+            border-radius: 8px;
+            position: relative;
+            animation: phone-rotate 2.5s infinite ease-in-out;
+        }
+        
+        /* Telefon Çentiği/Düğmesi */
+        .rotate-icon::before {
+            content: ''; position: absolute; bottom: 5px; left: 50%; transform: translateX(-50%);
+            width: 6px; height: 6px; background: var(--primary); border-radius: 50%;
+            opacity: 0.8;
+        }
+
+        @keyframes phone-rotate {
+            0% { transform: rotate(0deg); opacity: 1; }
+            20% { transform: rotate(0deg); opacity: 1; }
+            50% { transform: rotate(-90deg); opacity: 1; }
+            80% { transform: rotate(-90deg); opacity: 1; }
+            90% { transform: rotate(-90deg); opacity: 0; }
+            100% { transform: rotate(0deg); opacity: 0; }
+        }
+
+        @media screen and (orientation: portrait) {
+            #orientation-lock { display: flex; }
+            #ui-layer, canvas { display: none !important; }
+        }
+
+        /* --- UI LAYER --- */
+        #ui-layer {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            z-index: 10;
+            padding: 20px;
+        }
+
+        /* Timer Badge */
+        .timer-badge {
+            align-self: flex-start;
+            background: var(--dark-overlay);
+            backdrop-filter: blur(10px);
+            padding: 10px 25px;
+            border-radius: 50px;
+            border: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+            transition: all 0.3s;
+        }
+        .timer-icon { color: var(--primary); font-size: 1.2rem; }
+        .timer-value { font-size: 1.5rem; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; }
+        .timer-label { font-size: 0.8rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px; }
+
+        /* Controls */
+        .controls {
+            align-self: center;
+            pointer-events: auto;
+            margin-bottom: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            transition: all 0.3s;
+        }
+
+        #action-btn {
+            background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
+            color: white;
+            border: none;
+            padding: 18px 60px;
+            font-size: 1.1rem;
+            font-weight: 700;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 10px 30px rgba(234, 88, 12, 0.4);
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            position: relative;
+            overflow: hidden;
+            white-space: nowrap;
+        }
+
+        #action-btn::after {
+            content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(rgba(255,255,255,0.2), transparent);
+            opacity: 0; transition: opacity 0.2s;
+        }
+        
+        #action-btn:hover:not(:disabled) { transform: translateY(-3px) scale(1.02); box-shadow: 0 15px 40px rgba(234, 88, 12, 0.5); }
+        #action-btn:hover::after { opacity: 1; }
+        #action-btn:active:not(:disabled) { transform: translateY(1px); }
+
+        #action-btn:disabled {
+            background: #334155;
+            color: #94a3b8;
+            cursor: not-allowed;
+            box-shadow: none;
+            transform: none;
+        }
+
+        .selection-info {
+            height: 20px;
+            font-size: 0.9rem;
+            color: rgba(255,255,255,0.7);
+            text-shadow: 0 2px 4px rgba(0,0,0,0.8);
+        }
+
+        /* --- LEGEND (Sol Alt) --- */
+        .legend {
+            position: absolute;
+            bottom: 30px; left: 30px;
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(5px);
+            padding: 15px;
+            border-radius: 15px;
+            border: 1px solid var(--border);
+            pointer-events: auto;
+            transform: scale(0.9);
+            transform-origin: bottom left;
+            transition: all 0.3s;
+        }
+        .legend h4 { margin: 0 0 10px 0; font-size: 0.8rem; color: #94a3b8; text-transform: uppercase; }
+        .legend-item { display: flex; align-items: center; margin-bottom: 6px; font-size: 0.85rem; }
+        .dot { width: 10px; height: 10px; border-radius: 50%; margin-right: 10px; box-shadow: 0 0 5px currentColor; }
+
+        /* --- RESPONSIVE STYLES (Mobile Landscape) --- */
+        @media screen and (max-height: 500px) {
+            #ui-layer {
+                padding: 10px;
+            }
+
+            /* Timer'ı Küçült */
+            .timer-badge {
+                padding: 5px 15px;
+                transform: scale(0.8);
+                transform-origin: top left;
+            }
+            .timer-value { font-size: 1.2rem; }
+            .timer-icon { font-size: 1rem; }
+
+            /* Kontrol Butonunu ve Yazıyı Küçült */
+            .controls {
+                margin-bottom: 10px;
+            }
+            #action-btn {
+                padding: 10px 30px;
+                font-size: 0.9rem;
+                letter-spacing: 1px;
+            }
+            .selection-info {
+                font-size: 0.75rem;
+                height: 15px;
+            }
+
+            /* Legend'ı (Bilgi Kutusu) Küçült ve Sıkıştır */
+            .legend {
+                bottom: 10px; left: 10px;
+                padding: 8px 12px;
+                transform: scale(0.75); /* Daha da küçültüldü */
+                transform-origin: bottom left;
+                background: rgba(15, 23, 42, 0.8); /* Daha okunur olsun diye opaklık arttı */
+            }
+            .legend h4 { margin-bottom: 5px; font-size: 0.9rem; }
+            .legend-item { margin-bottom: 3px; font-size: 0.9rem; }
+        }
+
+        /* --- MODALS (Responsive Fix) --- */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(8px);
+            display: flex; justify-content: center; align-items: center;
+            z-index: 100;
+            opacity: 0; pointer-events: none;
+            transition: opacity 0.4s ease;
+        }
+        .modal-overlay.active { opacity: 1; pointer-events: auto; }
+
+        .modal-card {
+            background: #1e293b;
+            background: linear-gradient(145deg, #1e293b, #0f172a);
+            width: 90%; max-width: 500px;
+            padding: 40px;
+            border-radius: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            text-align: center;
+            transform: translateY(20px);
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            position: relative;
+            
+            /* Responsive: Boy ve Scroll Ayarı */
+            max-height: 85vh;
+            overflow-y: auto;
+        }
+        .modal-overlay.active .modal-card { transform: translateY(0); }
+
+        .modal-title { font-size: 2rem; margin: 0 0 10px 0; background: linear-gradient(to right, #f59e0b, #fbbf24); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .modal-text { font-size: 1rem; line-height: 1.6; color: #cbd5e1; margin-bottom: 25px; }
+        .modal-rules { background: rgba(0,0,0,0.3); padding: 15px; border-radius: 10px; margin-bottom: 25px; text-align: left; font-size: 0.9rem; color: #94a3b8; }
+        .modal-rules li { margin-bottom: 5px; }
+
+        .btn-modal {
+            background: var(--primary); color: #000;
+            border: none; padding: 12px 30px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 1rem;
+            transition: transform 0.2s;
+        }
+        .btn-modal:hover { transform: scale(1.05); }
+
+        /* Küçük Ekranlar için Modal Ayarı */
+        @media screen and (max-height: 500px) {
+            .modal-card {
+                padding: 20px;
+            }
+            .modal-title {
+                font-size: 1.5rem;
+                margin-bottom: 5px;
+            }
+            .modal-text {
+                font-size: 0.9rem;
+                margin-bottom: 15px;
+            }
+            .modal-rules {
+                padding: 10px;
+                margin-bottom: 15px;
+            }
+            .btn-modal {
+                padding: 8px 24px;
+            }
+        }
+
+        /* Loading */
+        #loader {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #020617; z-index: 200;
+            display: flex; justify-content: center; align-items: center;
+            color: var(--primary); font-size: 1.5rem; letter-spacing: 3px;
+            transition: opacity 0.5s;
+        }
+        .torch-options-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+            width: 100%;
+        }
+        
+        .torch-btn {
+            background: var(--glass);
+            border: 1px solid var(--border);
+            color: white;
+            padding: 15px 10px;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            font-family: inherit;
+        }
+
+        .torch-btn:hover {
+            background: rgba(251, 191, 36, 0.1);
+            border-color: var(--primary);
+            transform: translateY(-2px);
+        }
+
+        .torch-btn span {
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        .torch-btn small {
+            opacity: 0.7;
+            font-size: 0.75rem;
+        }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Simplex Noise for Terrain -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/simplex-noise/2.4.0/simplex-noise.min.js"></script>
+</head>
+<body>
+
+    <!-- Yükleniyor -->
+    <div id="loader">SAHNE HAZIRLANIYOR...</div>
+
+    <!-- Mobil Kilit -->
+    <div id="orientation-lock">
+        <div class="rotate-container">
+            <div class="rotate-icon"></div>
+        </div>
+        <p style="font-size: 1.1rem; line-height: 1.5;">Oyun sadece yatay modda oynanabilir.<br>Lütfen cihazınızı çevirin.</p>
+    </div>
+
+    <!-- Intro Modal -->
+    <div id="intro-modal" class="modal-overlay active">
+        <div class="modal-card">
+            <h1 class="modal-title">KARANLIK KÖPRÜ</h1>
+            <p class="modal-text">
+                Dört gezgin, tehlikeli bir nehrin üzerindeki çürük köprüde mahsur kaldı.
+                Hava zifiri karanlık. Ellerinde sadece <strong>tek bir meşale</strong> var.
+                Köprü aynı anda en fazla iki kişiyi taşıyabilir.
+            </p>
+            <div class="modal-rules">
+                <ul>
+                    <li>🔦 Meşale olmadan karşıya geçilemez.</li>
+                    <li>🤝 İki kişi geçerken, yavaş olanın hızına uyarlar.</li>
+                    <li>⏳ En kısa sürede herkesi güvenli tarafa geçir.</li>
+                </ul>
+            </div>
+            <button class="btn-modal" onclick="startGame()">BAŞLA</button>
+        </div>
+    </div>
+
+    <!-- Game Over Modal -->
+    <div id="end-modal" class="modal-overlay">
+        <div class="modal-card">
+            <h2 class="modal-title" id="end-title">SONUÇ</h2>
+            <p class="modal-text" id="end-msg"></p>
+            <button class="btn-modal" onclick="resetGame()">TEKRAR DENE</button>
+        </div>
+    </div>
+
+    <!-- Torch Selection Modal -->
+    <div id="torch-modal" class="modal-overlay">
+        <div class="modal-card">
+            <h2 class="modal-title">MEŞALEYİ KİM TAŞISIN?</h2>
+            <p class="modal-text">Seçilen karakterlerden biri meşaleyi taşımalı.</p>
+            <div id="torch-options" class="torch-options-grid">
+                <!-- Buttons will be injected here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- UI -->
+    <div id="ui-layer">
+        <div class="timer-badge">
+            <span class="timer-icon">⏱</span>
+            <span class="timer-value" id="time-display">0</span>
+            <span class="timer-label">DK</span>
+        </div>
+
+        <div class="controls">
+            <div class="selection-info" id="selection-text"></div>
+            <button id="action-btn" onclick="triggerMove()" disabled>KİŞİ SEÇ</button>
+        </div>
+
+        <div class="legend">
+            <h4>Gezginler</h4>
+            <div class="legend-item"><div class="dot" style="color:#ef4444; background:#ef4444"></div>Koşucu (1dk)</div>
+            <div class="legend-item"><div class="dot" style="color:#10b981; background:#10b981"></div>Yetişkin (2dk)</div>
+            <div class="legend-item"><div class="dot" style="color:#2962ff; background:#2962ff"></div>Yaşlı (5dk)</div>
+            <div class="legend-item"><div class="dot" style="color:#8b5cf6; background:#8b5cf6"></div>Sakat (10dk)</div>
+        </div>
+    </div>
+
+<script>
+    /* --- CONFIG --- */
+    const CHARS = [
+        { id: 0, name: 'Koşucu', speed: 1, color: 0xef4444, height: 1.0 },
+        { id: 1, name: 'Yetişkin', speed: 2, color: 0x10b981, height: 1.1 }, 
+        { id: 2, name: 'Yaşlı', speed: 5, color: 0x2962ff, height: 1.05, prop: 'cane' }, 
+        { id: 3, name: 'Sakat', speed: 10, color: 0x8b5cf6, height: 1.0, width: 1.1, prop: 'crutches' }
+    ];
+    
+    // Köprü Koordinatları (Oyun Alanı)
+    const BRIDGE_START_X = -13;
+    const BRIDGE_END_X = 13;
+    const BANK_OFFSET = 9; 
+    const LEFT_WAIT_X = BRIDGE_START_X - BANK_OFFSET; 
+    const RIGHT_WAIT_X = BRIDGE_END_X + BANK_OFFSET;
+
+    let state = {
+        left: [0, 1, 2, 3],
+        right: [],
+        torch: 'left',
+        torchBearer: null,
+        time: 0,
+        selected: [],
+        animating: false,
+        active: false
+    };
+
+    /* --- THREE.JS VARIABLES --- */
+    let scene, camera, renderer, raycaster, mouse;
+    let meshes = {}; 
+    let torchMesh, waterMesh, moonGlow;
+    let clickables = [];
+    let fireflies;
+    let simplex = new SimplexNoise(); 
+    let bgMusic;
+
+    /* --- INIT --- */
+    function init() {
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x020617);
+        scene.fog = new THREE.FogExp2(0x020617, 0.015);
+
+        camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 300);
+        camera.position.set(0, 20, 50);
+        camera.lookAt(0, 2, 0);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        document.body.appendChild(renderer.domElement);
+
+        // Lighting
+        const ambi = new THREE.AmbientLight(0x1e293b, 1.2); 
+        scene.add(ambi);
+
+        const moonLight = new THREE.DirectionalLight(0xc7d2fe, 0.8);
+        moonLight.position.set(-30, 60, -20);
+        moonLight.castShadow = true;
+        moonLight.shadow.mapSize.width = 2048;
+        moonLight.shadow.mapSize.height = 2048;
+        moonLight.shadow.camera.near = 0.5;
+        moonLight.shadow.camera.far = 300;
+        moonLight.shadow.camera.left = -100;
+        moonLight.shadow.camera.right = 100;
+        moonLight.shadow.camera.top = 100;
+        moonLight.shadow.camera.bottom = -100;
+        scene.add(moonLight);
+
+        // Environment
+        createRiver();
+        createTerrain();
+        createBridge();
+        createMoon();
+        createFireflies();
+
+        // Characters & Prop
+        createDetailedChars();
+        createTorch();
+
+        // Interaction
+        raycaster = new THREE.Raycaster();
+        mouse = new THREE.Vector2();
+        window.addEventListener('resize', onResize);
+        
+        // DÜZELTME: window yerine renderer.domElement dinleniyor
+        // Böylece UI elementleri (butonlar) etkileşimi kesmeyecek
+        renderer.domElement.addEventListener('mousedown', onInteract);
+        renderer.domElement.addEventListener('touchstart', onTouchInteract, {passive: false});
+
+        updatePositions(true); 
+        
+        document.getElementById('loader').style.opacity = 0;
+        setTimeout(() => document.getElementById('loader').style.display = 'none', 500);
+
+        animate();
+    }
+
+    /* --- WORLD BUILDING --- */
+    function createRiver() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512; canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#60a5fa'; 
+        ctx.fillRect(0,0,512,512);
+        
+        for(let i=0; i<20000; i++) {
+            const x = Math.random() * 512;
+            const y = Math.random() * 512;
+            const r = Math.random() * 2 + 0.5;
+            ctx.beginPath();
+            ctx.arc(x, y, r, 0, Math.PI*2);
+            ctx.fillStyle = `rgba(200, 230, 255, ${Math.random()*0.1})`; 
+            ctx.fill();
+        }
+        
+        const waterTexture = new THREE.CanvasTexture(canvas);
+        waterTexture.wrapS = THREE.RepeatWrapping;
+        waterTexture.wrapT = THREE.RepeatWrapping;
+        waterTexture.repeat.set(5, 20); 
+
+        const geo = new THREE.PlaneGeometry(38, 350, 40, 150); 
+        
+        const mat = new THREE.MeshPhysicalMaterial({
+            color: 0x2563eb,        
+            emissive: 0x112244,     
+            metalness: 0.6,
+            roughness: 0.2,
+            normalMap: waterTexture,
+            normalScale: new THREE.Vector2(0.8, 0.8),
+            transparent: true,
+            opacity: 0.9,           
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.1,
+            side: THREE.FrontSide
+        });
+
+        waterMesh = new THREE.Mesh(geo, mat);
+        waterMesh.rotation.x = -Math.PI / 2;
+        waterMesh.position.y = -3.5; 
+        scene.add(waterMesh);
+        
+        waterMesh.userData.originalPos = geo.attributes.position.array.slice();
+    }
+
+    function createTerrain() {
+        createBankTerrain(-48); 
+        createBankTerrain(48);
+    }
+
+    function createBankTerrain(centerX) {
+        const width = 75; 
+        const depth = 350; 
+        const geo = new THREE.PlaneGeometry(width, depth, 64, 128); 
+        const pos = geo.attributes.position;
+        
+        for (let i = 0; i < pos.count; i++) {
+            let x = pos.getX(i) + centerX;
+            let y = pos.getY(i); 
+            
+            // Base Noise
+            let z = simplex.noise2D(x * 0.04, y * 0.04) * 2.5; 
+            z += simplex.noise2D(x * 0.1, y * 0.1) * 0.5;
+            
+            const onBridgePath = Math.abs(y) < 12; // Yolu genişlettik
+            const distToCenter = Math.abs(x);
+
+            if (onBridgePath) {
+                if (distToCenter < 45) {
+                   // Araziden rampaya geçiş
+                   let factor = (45 - distToCenter) / 25; 
+                   if (factor < 0) factor = 0;
+                   if (factor > 1) factor = 1;
+                   factor = factor * factor * (3 - 2 * factor);
+                   
+                   z += factor * 2.5; 
+                   
+                   // Bekleme alanı ve rampa girişi için düzleştirme (Y=0.5 -> Z=3.0)
+                   // Ramp start: 19, Waiting: 25.
+                   // Plateau from 18 to 26 (cover both ramp start and waiting area)
+                   if (distToCenter >= 15 && distToCenter <= 35) {
+                       let blend = 0;
+                       if (distToCenter >= 19 && distToCenter <= 26) {
+                           blend = 1.0;
+                       } else {
+                           // 15..19
+                           if (distToCenter < 19) {
+                               blend = (distToCenter - 15) / 4;
+                           }
+                           // 26..35
+                           else {
+                               blend = (35 - distToCenter) / 9;
+                           }
+                       }
+                       if (blend < 0) blend = 0;
+                       if (blend > 1) blend = 1;
+                       
+                       blend = blend * blend * (3 - 2 * blend);
+                       
+                       z = z * (1 - blend) + 3.0 * blend;
+                   }
+                   
+                   // Köprü altını çukurlaştır (Su görünsün)
+                   if (distToCenter < 18) {
+                       let dropFactor = (18 - distToCenter) / 18;
+                       dropFactor = Math.pow(dropFactor, 2);
+                       z -= dropFactor * 6.0;
+                   }
+                }
+            } else if (distToCenter < 22) {
+                 let drop = (22 - distToCenter) * 2.0; 
+                 z -= drop;
+            }
+
+            const localX = pos.getX(i); 
+            const localY = pos.getY(i); 
+            
+            const normX = Math.abs(localX) / (width / 2);
+            const normY = Math.abs(localY) / (depth / 2);
+            
+            if (normX > 0.7) {
+                z -= (normX - 0.7) * 15; 
+            }
+            if (normY > 0.9) {
+                z -= (normY - 0.9) * 20; 
+            }
+
+            pos.setZ(i, z - 1.0); 
+        }
+        geo.computeVertexNormals();
+
+        const mat = new THREE.MeshStandardMaterial({ 
+            color: 0x064e3b, 
+            roughness: 1,
+            flatShading: true 
+        });
+        
+        const bank = new THREE.Mesh(geo, mat);
+        bank.rotation.x = -Math.PI / 2;
+        bank.position.set(centerX, -1.5, 0); 
+        bank.receiveShadow = true;
+        scene.add(bank);
+
+        createVegetation(centerX - width/2, centerX + width/2, -depth/2, depth/2, centerX);
+    }
+
+    function createVegetation(minX, maxX, minZ, maxZ, centerX) {
+        const rockGeo = new THREE.DodecahedronGeometry(1);
+        const rockMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.8 });
+
+        // Kayalar
+        for(let i=0; i<60; i++) {
+            const x = minX + Math.random() * (maxX - minX);
+            const z = minZ + Math.random() * (maxZ - minZ);
+            
+            const distToRiver = Math.abs(x);
+            if (distToRiver < 22 || Math.abs(z) < 8) continue;
+
+            const r = new THREE.Mesh(rockGeo, rockMat);
+            const s = Math.random() * 1.5 + 0.5;
+            r.scale.set(s, s*0.7, s);
+            
+            const localX = Math.abs(x - centerX) / 40;
+            const localZ = Math.abs(z) / 175;
+            if(localX > 0.7 || localZ > 0.9) continue;
+
+            r.position.set(x, -2, z); 
+            r.rotation.set(Math.random()*3, Math.random()*3, Math.random()*3);
+            r.castShadow = true;
+            r.receiveShadow = true;
+            scene.add(r);
+        }
+
+        const trunkGeo = new THREE.CylinderGeometry(0.2, 0.4, 1.5, 6);
+        const trunkMat = new THREE.MeshStandardMaterial({color: 0x3f2e26});
+        const leavesMat = new THREE.MeshStandardMaterial({color: 0x0f172a}); 
+
+        // Ağaçlar
+        for(let i=0; i<50; i++) {
+            const x = minX + Math.random() * (maxX - minX);
+            const z = minZ + Math.random() * (maxZ - minZ);
+
+            if (Math.abs(x) < 23 || Math.abs(z) < 9) continue;
+
+            const localX = Math.abs(x - centerX) / 40;
+            const localZ = Math.abs(z) / 175;
+            if(localX > 0.65 || localZ > 0.85) continue;
+
+            const treeGroup = new THREE.Group();
+            
+            const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+            trunk.castShadow = true;
+            treeGroup.add(trunk);
+
+            const l1 = new THREE.Mesh(new THREE.ConeGeometry(1.5, 2.5, 7), leavesMat);
+            l1.position.y = 1.5;
+            l1.castShadow = true;
+            treeGroup.add(l1);
+
+            const l2 = new THREE.Mesh(new THREE.ConeGeometry(1.2, 2.0, 7), leavesMat);
+            l2.position.y = 2.5;
+            l2.castShadow = true;
+            treeGroup.add(l2);
+            
+            treeGroup.position.set(x, 0, z); 
+            const s = Math.random() * 0.8 + 0.8;
+            treeGroup.scale.set(s,s,s);
+            scene.add(treeGroup);
+        }
+    }
+
+    function createBridge() {
+        const group = new THREE.Group();
+        const plankGeo = new THREE.BoxGeometry(1.5, 0.2, 6);
+        const plankMat = new THREE.MeshStandardMaterial({ color: 0x451a03 });
+        const ropeMat = new THREE.MeshStandardMaterial({ color: 0x92400e });
+        const woodMat = new THREE.MeshStandardMaterial({ color: 0x3e2723, roughness: 0.9 }); 
+        const earthMat = new THREE.MeshStandardMaterial({ color: 0x3f2e26, roughness: 1.0 });
+
+        // --- AHŞAP KÜTÜKLER ---
+        const postGeo = new THREE.CylinderGeometry(0.4, 0.4, 6, 8);
+        
+        const p1 = new THREE.Mesh(postGeo, woodMat);
+        p1.position.set(BRIDGE_START_X - 2, 0, 3.5);
+        group.add(p1);
+
+        const p2 = p1.clone();
+        p2.position.set(BRIDGE_START_X - 2, 0, -3.5);
+        group.add(p2);
+
+        const p3 = p1.clone();
+        p3.position.set(BRIDGE_END_X + 2, 0, 3.5);
+        group.add(p3);
+
+        const p4 = p1.clone();
+        p4.position.set(BRIDGE_END_X + 2, 0, -3.5);
+        group.add(p4);
+
+        // --- RAMPALAR VE DOLGU ---
+        const fillGeo = new THREE.BoxGeometry(6, 4, 6); 
+        
+        // Sol Dolgu (Toprak zemin)
+        const fillLeft = new THREE.Mesh(fillGeo, earthMat);
+        fillLeft.position.set(-16, -1.2, 0); 
+        fillLeft.rotation.z = 0.165;
+        group.add(fillLeft);
+
+        // Sağ Dolgu (Toprak zemin)
+        const fillRight = new THREE.Mesh(fillGeo, earthMat);
+        fillRight.position.set(16, -1.2, 0);
+        fillRight.rotation.z = -0.165;
+        group.add(fillRight);
+
+        // --- RAMPA KALASLARI (SOL) ---
+        // Left Ramp: -19 (Y=0.5) -> -13 (Y=1.5)
+        for (let x = -19; x <= -13; x += 0.4) { // 0.4 aralıkla kalas
+            if (Math.random() < 0.03) continue; // %3 eksik tahta
+
+            const progress = (x - (-19)) / 6; // 0..1
+            const y = 0.5 + (progress * 1.0); // 0.5 -> 1.5
+
+            // Kalas oluştur
+            const pMat = plankMat.clone();
+            const colorNoise = (Math.random() - 0.5) * 0.2;
+            pMat.color.offsetHSL(0, -0.2, colorNoise - 0.1);
+
+            const plank = new THREE.Mesh(plankGeo, pMat);
+            
+            // Randomizasyon
+            const zOffset = (Math.random() - 0.5) * 0.2;
+            const yOffset = (Math.random() - 0.5) * 0.05;
+            
+            plank.position.set(x, y + yOffset, zOffset);
+            plank.rotation.z = 0.165 + (Math.random() - 0.5) * 0.2; // Rampa eğimi + sapma
+            plank.rotation.y = (Math.random() - 0.5) * 0.1;
+
+            if (Math.random() < 0.15) { // Sarkık tahta
+                plank.rotation.z -= 0.2;
+                plank.position.y -= 0.1;
+            }
+
+            plank.castShadow = true;
+            plank.receiveShadow = true;
+            group.add(plank);
+        }
+
+        // --- RAMPA KALASLARI (SAĞ) ---
+        // Right Ramp: 13 (Y=1.5) -> 19 (Y=0.5)
+        for (let x = 13; x <= 19; x += 0.4) {
+            if (Math.random() < 0.03) continue;
+
+            const progress = (x - 13) / 6;
+            const y = 1.5 - (progress * 1.0);
+
+            const pMat = plankMat.clone();
+            const colorNoise = (Math.random() - 0.5) * 0.2;
+            pMat.color.offsetHSL(0, -0.2, colorNoise - 0.1);
+
+            const plank = new THREE.Mesh(plankGeo, pMat);
+            
+            const zOffset = (Math.random() - 0.5) * 0.2;
+            const yOffset = (Math.random() - 0.5) * 0.05;
+            
+            plank.position.set(x, y + yOffset, zOffset);
+            plank.rotation.z = -0.165 + (Math.random() - 0.5) * 0.2;
+            plank.rotation.y = (Math.random() - 0.5) * 0.1;
+
+            if (Math.random() < 0.15) {
+                plank.rotation.z += 0.2;
+                plank.position.y -= 0.1;
+            }
+
+            plank.castShadow = true;
+            plank.receiveShadow = true;
+            group.add(plank);
+        }
+
+        // --- HALATLAR ---
+        const ropeCurve1 = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(BRIDGE_START_X - 2, 2.5, 3.5),
+            new THREE.Vector3(0, 4.0, 3), 
+            new THREE.Vector3(BRIDGE_END_X + 2, 2.5, 3.5)
+        ]);
+        const ropeGeo = new THREE.TubeGeometry(ropeCurve1, 30, 0.08, 8, false);
+        const rope1 = new THREE.Mesh(ropeGeo, ropeMat);
+        group.add(rope1);
+        
+        const ropeCurve2 = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(BRIDGE_START_X - 2, 2.5, -3.5),
+            new THREE.Vector3(0, 4.0, -3),
+            new THREE.Vector3(BRIDGE_END_X + 2, 2.5, -3.5)
+        ]);
+        const ropeGeo2 = new THREE.TubeGeometry(ropeCurve2, 30, 0.08, 8, false);
+        const rope2 = new THREE.Mesh(ropeGeo2, ropeMat);
+        group.add(rope2);
+
+        // --- KALASLAR (ÇÜRÜK EFEKTİ) ---
+        const count = 25;
+        const span = BRIDGE_END_X - BRIDGE_START_X;
+        const step = span / count;
+
+        for (let i = 0; i <= count; i++) {
+            // Baş ve son hariç, arada bazı tahtalar eksik olsun (%5 şans)
+            if (i > 1 && i < count-1 && Math.random() < 0.05) continue;
+
+            const t = i / count;
+            const x = BRIDGE_START_X + (i * step);
+            const archY = Math.sin(t * Math.PI) * 1.5 + 1.5;
+
+            // Her tahta için materyali kopyalayıp rengini biraz değiştirelim (Çürümüş hissi)
+            const pMat = plankMat.clone();
+            const colorNoise = (Math.random() - 0.5) * 0.2;
+            pMat.color.offsetHSL(0, -0.2, colorNoise - 0.1); // Daha soluk ve koyu
+
+            const plank = new THREE.Mesh(plankGeo, pMat);
+            
+            // Pozisyonlarda sapma
+            const xOffset = (Math.random() - 0.5) * 0.4;
+            const zOffset = (Math.random() - 0.5) * 0.2;
+            
+            plank.position.set(x + xOffset, archY, zOffset);
+            
+            // Rotasyonda sapma (Yamuk duruş)
+            plank.rotation.z = (Math.random() - 0.5) * 0.3; 
+            plank.rotation.y = (Math.random() - 0.5) * 0.15;
+            
+            // Bazı tahtalar sarkmış olsun
+            if (i > 1 && i < count-1 && Math.random() < 0.2) {
+                plank.rotation.z += (Math.random() < 0.5 ? -0.4 : 0.4);
+                plank.position.y -= 0.15;
+            }
+
+            if (i % 2 === 0) {
+                 const ropeYApprox = 2.5 + (Math.pow(2*t - 1, 2) * -2.0);
+                 const h = ropeYApprox - archY;
+                 
+                 // İplerin bazıları kopuk olsun (%20)
+                 if(h > 0 && Math.random() > 0.2) {
+                     const cableGeo = new THREE.CylinderGeometry(0.015, 0.015, h);
+                     const cable = new THREE.Mesh(cableGeo, ropeMat);
+                     cable.position.set(x, archY + h/2, 2.8);
+                     // Kablo hafif sallantılı dursun
+                     cable.rotation.z = (Math.random()-0.5)*0.1;
+                     group.add(cable);
+
+                     // Karşı taraf
+                     if (Math.random() > 0.2) {
+                        const cable2 = cable.clone();
+                        cable2.position.z = -2.8;
+                        cable2.rotation.z = (Math.random()-0.5)*0.1;
+                        group.add(cable2);
+                     }
+                 }
+            }
+
+            plank.castShadow = true;
+            plank.receiveShadow = true;
+            group.add(plank);
+        }
+        scene.add(group);
+    }
+
+    function createDetailedChars() {
+        CHARS.forEach(d => {
+            const g = new THREE.Group();
+            
+            const clothMat = new THREE.MeshStandardMaterial({ 
+                color: d.color, 
+                roughness: 0.8,
+                emissive: d.color,
+                emissiveIntensity: 0.6
+            });
+            const skinMat = new THREE.MeshStandardMaterial({ 
+                color: 0xffdbac, 
+                roughness: 0.4,
+                emissive: 0xffdbac,
+                emissiveIntensity: 0.3
+            });
+            const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 });
+            
+            const s = d.height || 1;
+            const w = d.width || 1;
+
+            const torsoGeo = new THREE.BoxGeometry(0.5 * w, 0.6 * s, 0.3);
+            const torso = new THREE.Mesh(torsoGeo, clothMat);
+            torso.position.y = 0.8 * s;
+            torso.castShadow = true;
+            g.add(torso);
+
+            const headGeo = new THREE.BoxGeometry(0.35, 0.4, 0.4); 
+            const head = new THREE.Mesh(headGeo, skinMat);
+            head.position.y = 1.4 * s;
+            head.castShadow = true;
+            g.add(head);
+
+            const legGeo = new THREE.BoxGeometry(0.18 * w, 0.6 * s, 0.2);
+            
+            // Sol Bacak (Sakat ise tahta bacak)
+            if (d.prop === 'crutches') {
+                 const pegGeo = new THREE.CylinderGeometry(0.04, 0.02, 0.6 * s);
+                 const pegMat = new THREE.MeshStandardMaterial({ color: 0x5d4037 }); // Odun
+                 const peg = new THREE.Mesh(pegGeo, pegMat);
+                 peg.position.set(-0.13 * w, 0.3 * s, 0);
+                 peg.castShadow = true;
+                 g.add(peg);
+            } else {
+                 const legL = new THREE.Mesh(legGeo, pantsMat);
+                 legL.position.set(-0.13 * w, 0.3 * s, 0);
+                 legL.castShadow = true;
+                 g.add(legL);
+            }
+
+            const legR = new THREE.Mesh(legGeo, pantsMat);
+            legR.position.set(0.13 * w, 0.3 * s, 0);
+            legR.castShadow = true;
+            g.add(legR);
+
+            const armGeo = new THREE.BoxGeometry(0.15, 0.5 * s, 0.15);
+            const armL = new THREE.Mesh(armGeo, clothMat);
+            armL.position.set(-0.35 * w, 0.8 * s, 0);
+            armL.rotation.z = 0.1;
+            armL.castShadow = true;
+            g.add(armL);
+
+            const armR = new THREE.Mesh(armGeo, clothMat);
+            armR.position.set(0.35 * w, 0.8 * s, 0);
+            armR.rotation.z = -0.1;
+            armR.castShadow = true;
+            g.add(armR);
+
+            const haloGeo = new THREE.RingGeometry(0.5, 0.6, 32);
+            const haloMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, side: THREE.DoubleSide });
+            const halo = new THREE.Mesh(haloGeo, haloMat);
+            halo.rotation.x = -Math.PI / 2;
+            halo.position.y = 0.05;
+            halo.visible = false;
+            halo.name = "halo";
+            g.add(halo);
+
+            if (d.prop === 'cane') {
+                const cane = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.02, 1.2 * s), new THREE.MeshStandardMaterial({color:0x3e2723}));
+                cane.position.set(0.45 * w, 0.6 * s, 0.3);
+                cane.rotation.x = 0.2;
+                g.add(cane);
+                armR.rotation.x = -0.5;
+            } else if (d.prop === 'crutches') {
+                // Koltuk değnekleri
+                const crutchGeo = new THREE.CylinderGeometry(0.03, 0.02, 1.3 * s);
+                const crutchMat = new THREE.MeshStandardMaterial({ color: 0x8d6e63 });
+                
+                // Sol Değnek
+                const c1 = new THREE.Mesh(crutchGeo, crutchMat);
+                c1.position.set(-0.45 * w, 0.6 * s, 0.2);
+                c1.rotation.x = 0.1;
+                c1.castShadow = true;
+                g.add(c1);
+
+                // Sağ Değnek
+                const c2 = new THREE.Mesh(crutchGeo, crutchMat);
+                c2.position.set(0.45 * w, 0.6 * s, 0.2);
+                c2.rotation.x = 0.1;
+                c2.castShadow = true;
+                g.add(c2);
+
+                // Kollar değneği tutsun
+                armL.rotation.x = -0.4;
+                armL.rotation.z = 0.2;
+                armR.rotation.x = -0.4;
+                armR.rotation.z = -0.2;
+
+                // Kafada sargı bezi
+                const bandageGeo = new THREE.CylinderGeometry(0.19, 0.19, 0.15, 16);
+                const bandageMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+                const bandage = new THREE.Mesh(bandageGeo, bandageMat);
+                bandage.position.y = 1.5 * s;
+                bandage.rotation.z = 0.1;
+                bandage.rotation.x = 0.1;
+                g.add(bandage);
+                
+                // Kambur duruş
+                torso.rotation.x = 0.15;
+                head.position.z += 0.08;
+                head.rotation.x = 0.15;
+            }
+
+            g.userData = { id: d.id, speed: d.speed };
+            meshes[d.id] = g;
+            scene.add(g);
+
+            // Mobilde daha kolay seçim için alanı genişletiyoruz (ancak birbirini engellemeyecek kadar)
+            const hitBox = new THREE.Mesh(new THREE.BoxGeometry(1.2 * w, 2.5 * s, 1.2), new THREE.MeshBasicMaterial({visible: false}));
+            hitBox.position.y = 0.9*s;
+            hitBox.userData.parent = g;
+            g.add(hitBox);
+            clickables.push(hitBox);
+        });
+    }
+
+    function createTorch() {
+        const g = new THREE.Group();
+        const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.03, 0.6), new THREE.MeshStandardMaterial({color:0x221100}));
+        g.add(stick);
+
+        const core = new THREE.Mesh(new THREE.DodecahedronGeometry(0.12), new THREE.MeshBasicMaterial({color: 0xffaa00}));
+        core.position.y = 0.4;
+        g.add(core);
+
+        const light = new THREE.PointLight(0xff7700, 2, 18);
+        light.position.y = 0.6;
+        light.castShadow = true;
+        light.shadow.bias = -0.001;
+        g.add(light);
+
+        torchMesh = g;
+        torchMesh.userData = { light: light, core: core };
+        scene.add(g);
+    }
+
+    function createMoon() {
+        const sphere = new THREE.Mesh(new THREE.SphereGeometry(3, 32, 32), new THREE.MeshBasicMaterial({color: 0xffffff}));
+        sphere.position.set(-30, 60, -20);
+        scene.add(sphere);
+
+        const canvas = document.createElement('canvas');
+        canvas.width = 64; canvas.height = 64;
+        const ctx = canvas.getContext('2d');
+        const grd = ctx.createRadialGradient(32,32,0,32,32,32);
+        grd.addColorStop(0, 'rgba(255,255,255,0.6)');
+        grd.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = grd; ctx.fillRect(0,0,64,64);
+        
+        const tex = new THREE.CanvasTexture(canvas);
+        const mat = new THREE.SpriteMaterial({ map: tex, color: 0xc7d2fe, blending: THREE.AdditiveBlending });
+        moonGlow = new THREE.Sprite(mat);
+        moonGlow.scale.set(40, 40, 1);
+        sphere.add(moonGlow);
+    }
+
+    function createFireflies() {
+        const geo = new THREE.BufferGeometry();
+        const count = 100;
+        const pos = []; const speed = [];
+        for(let i=0; i<count; i++) {
+            pos.push((Math.random()-0.5)*100, Math.random()*15, (Math.random()-0.5)*60);
+            speed.push(Math.random()*0.02 + 0.01);
+        }
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        geo.setAttribute('speed', new THREE.Float32BufferAttribute(speed, 1));
+        const mat = new THREE.PointsMaterial({ color: 0xffff00, size: 0.15, transparent: true, opacity: 0.8 });
+        fireflies = new THREE.Points(geo, mat);
+        scene.add(fireflies);
+    }
+
+    /* --- LOGIC --- */
+    function startGame() {
+        document.getElementById('intro-modal').classList.remove('active');
+        state.active = true;
+
+        if (!bgMusic) {
+            bgMusic = new Audio('1.mp3');
+            bgMusic.loop = true;
+            bgMusic.volume = 0.3;
+        }
+        bgMusic.play().catch(e => console.error("Müzik çalma hatası:", e));
+    }
+
+    function onInteract(e) {
+        if (!state.active || state.animating) return;
+        mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+        mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+        checkHit();
+    }
+    
+    function onTouchInteract(e) {
+        if (!state.active || state.animating) return;
+        e.preventDefault(); 
+        mouse.x = (e.changedTouches[0].clientX / window.innerWidth) * 2 - 1;
+        mouse.y = -(e.changedTouches[0].clientY / window.innerHeight) * 2 + 1;
+        checkHit();
+    }
+
+    function checkHit() {
+        raycaster.setFromCamera(mouse, camera);
+        const intersects = raycaster.intersectObjects(clickables);
+        if (intersects.length > 0) {
+            const group = intersects[0].object.userData.parent;
+            const id = group.userData.id;
+            const charSide = state.left.includes(id) ? 'left' : 'right';
+            if (charSide === state.torch) {
+                toggleSelect(id);
+            }
+        }
+    }
+
+    function toggleSelect(id) {
+        const idx = state.selected.indexOf(id);
+        const halo = meshes[id].getObjectByName('halo');
+        
+        if (idx > -1) {
+            state.selected.splice(idx, 1);
+            halo.visible = false;
+        } else {
+            if (state.selected.length < 2) {
+                state.selected.push(id);
+                halo.visible = true;
+            }
+        }
+        updateUI();
+    }
+
+    function updateUI() {
+        const btn = document.getElementById('action-btn');
+        const txt = document.getElementById('selection-text');
+        document.getElementById('time-display').innerText = state.time;
+
+        if (state.selected.length > 0) {
+            btn.disabled = false;
+            const dir = state.torch === 'left' ? "KARŞIYA GEÇ" : "GERİ DÖN";
+            btn.innerHTML = dir + ` <span style="font-size:0.8em">>></span>`;
+            const names = state.selected.map(id => CHARS[id].name).join(" + ");
+            txt.innerText = names;
+        } else {
+            btn.disabled = true;
+            btn.innerHTML = "KİŞİ SEÇ";
+            txt.innerText = "Meşale tarafındaki kişilere dokun";
+        }
+    }
+
+    function triggerMove() {
+        if (state.selected.length === 0) return;
+
+        // Tek kişi seçildiyse ve o kişi taşıyıcı değilse otomatik ata
+        if (state.selected.length === 1) {
+             const charId = state.selected[0];
+             // Eğer meşale taşıyıcısı henüz belirlenmemişse veya mevcut taşıyıcı seçilen değilse
+             // (Tek kişi gidiyorsa meşaleyi almak zorunda)
+             if (state.torchBearer !== charId) {
+                 state.torchBearer = charId;
+             }
+             executeMove();
+             return;
+        }
+
+        // Çoklu seçimde
+        // Eğer mevcut taşıyıcı seçilenler arasındaysa sorma, devam et
+        if (state.torchBearer !== null && state.selected.includes(state.torchBearer)) {
+            executeMove();
+            return;
+        }
+
+        // Taşıyıcı seçilenler arasında değilse (veya null ise), kullanıcıya sor
+        openTorchSelection();
+    }
+
+    function openTorchSelection() {
+        const modal = document.getElementById('torch-modal');
+        const container = document.getElementById('torch-options');
+        container.innerHTML = ''; // Temizle
+
+        state.selected.forEach(id => {
+            const char = CHARS[id];
+            const btn = document.createElement('div');
+            btn.className = 'torch-btn';
+            btn.innerHTML = `
+                <div style="width:20px; height:20px; background:#${char.color.toString(16)}; border-radius:50%"></div>
+                <span>${char.name}</span>
+                <small>${char.speed} dk</small>
+            `;
+            btn.onclick = () => selectTorchBearer(id);
+            container.appendChild(btn);
+        });
+
+        modal.classList.add('active');
+    }
+
+    function selectTorchBearer(id) {
+        state.torchBearer = id;
+        document.getElementById('torch-modal').classList.remove('active');
+        executeMove();
+    }
+
+    function executeMove() {
+        if (state.animating) return;
+        state.animating = true;
+        
+        const ids = [...state.selected];
+        const maxSpeed = Math.max(...ids.map(id => CHARS[id].speed));
+        const duration = 2000 + (maxSpeed * 300);
+        
+        const targetX = state.torch === 'left' ? RIGHT_WAIT_X : LEFT_WAIT_X;
+        const startPositions = ids.map(id => meshes[id].position.clone());
+        
+        // Meşale taşıyıcısı state'den gelir
+        const torchBearerID = state.torchBearer;
+
+        let start = null;
+        function loop(timestamp) {
+            if (!start) start = timestamp;
+            const progress = (timestamp - start) / duration;
+            
+            if (progress < 1) {
+                const ease = progress < .5 ? 2 * progress * progress : -1 + (4 - 2 * progress) * progress;
+                
+                ids.forEach((id, i) => {
+                    const m = meshes[id];
+                    
+                    const currentX = THREE.MathUtils.lerp(startPositions[i].x, targetX, ease);
+                    const onBridge = (currentX > BRIDGE_START_X && currentX < BRIDGE_END_X);
+                    const lane = (i===0 ? -1.5 : 1.5);
+                    const waitZ = (i * 3) - 3; 
+                    
+                    let targetZ;
+                    if (onBridge) targetZ = lane;
+                    else targetZ = waitZ; 
+                    
+                    m.position.z = THREE.MathUtils.lerp(m.position.z, targetZ, 0.05);
+                    m.position.x = currentX;
+
+                    let baseY = 0.5; // Karakterler rampanın üst seviyesinde
+
+                    if (onBridge) {
+                        const t = (currentX - BRIDGE_START_X) / (BRIDGE_END_X - BRIDGE_START_X);
+                        baseY = Math.sin(t * Math.PI) * 1.5 + 1.5 + 0.15; 
+                    } else if (currentX >= -19 && currentX <= -13) {
+                        // Left Ramp: -19 (0.5) to -13 (1.5)
+                        const r = (currentX - (-19)) / 6; 
+                        baseY = 0.5 + (r * 1.0) + 0.15;
+                    } else if (currentX >= 13 && currentX <= 19) {
+                        // Right Ramp: 13 (1.5) to 19 (0.5)
+                        const r = (currentX - 13) / 6;
+                        baseY = 1.5 - (r * 1.0) + 0.15;
+                    }
+
+                    let hop = Math.abs(Math.sin(progress * Math.PI * 12)) * 0.25;
+                    let rotZ = (state.torch==='left' ? -0.1 : 0.1);
+
+                    if (id === 3) { // Sakat karakter için topallama animasyonu
+                         const cycle = (progress * Math.PI * 12) % (2 * Math.PI);
+                         if (cycle > Math.PI) {
+                             hop *= 0.1; // Sürükleme adımı
+                             rotZ = (state.torch==='left' ? -0.25 : 0.25); // Yana yatma
+                         }
+                    }
+
+                    m.position.y = baseY + hop;
+                    m.rotation.z = rotZ;
+                });
+
+                // Meşale pozisyonu: Taşıyıcıya göre
+                if (meshes[torchBearerID]) {
+                    const bearer = meshes[torchBearerID];
+                    const handOffsetX = (state.torch === 'left') ? 0.5 : -0.5; 
+                    
+                    torchMesh.position.set(
+                        bearer.position.x + handOffsetX,
+                        bearer.position.y + 0.5, 
+                        bearer.position.z + 0.3  
+                    );
+                }
+
+                requestAnimationFrame(loop);
+            } else {
+                finishMove(maxSpeed, ids);
+            }
+        }
+        requestAnimationFrame(loop);
+    }
+
+    function finishMove(timeAdded, ids) {
+        state.time += timeAdded;
+        if (state.torch === 'left') {
+            state.left = state.left.filter(x => !ids.includes(x));
+            state.right.push(...ids);
+            state.torch = 'right';
+        } else {
+            state.right = state.right.filter(x => !ids.includes(x));
+            state.left.push(...ids);
+            state.torch = 'left';
+        }
+
+        state.selected = [];
+        state.animating = false;
+        
+        ids.forEach(id => {
+            meshes[id].getObjectByName('halo').visible = false;
+            meshes[id].rotation.z = 0; 
+        });
+
+        updatePositions(false);
+        updateUI();
+        checkWin();
+    }
+
+    function updatePositions(instant = false) {
+        const spread = 2.2;
+        const groundY = 0.5; // Karakterler artık rampanın üst seviyesinde duruyor (0.5)
+
+        state.left.forEach((id, i) => {
+            const m = meshes[id];
+            if (state.selected.includes(id) && state.animating) return;
+            const tx = LEFT_WAIT_X - ((i % 2) * 2.5);
+            const tz = (i * spread) - ((state.left.length - 1) * spread / 2);
+            m.position.set(tx, groundY, tz);
+            m.rotation.y = Math.PI / 2;
+        });
+
+        state.right.forEach((id, i) => {
+            const m = meshes[id];
+            if (state.selected.includes(id) && state.animating) return;
+            const tx = RIGHT_WAIT_X + ((i % 2) * 2.5);
+            const tz = (i * spread) - ((state.right.length - 1) * spread / 2);
+            m.position.set(tx, groundY, tz);
+            m.rotation.y = -Math.PI / 2;
+        });
+
+        if (!state.animating) {
+            // Meşale taşıyıcısı varsa ve şu anki taraftaysa onun eline ver
+            let bearerOnSide = false;
+            if (state.torchBearer !== null) {
+                if (state.torch === 'left' && state.left.includes(state.torchBearer)) bearerOnSide = true;
+                if (state.torch === 'right' && state.right.includes(state.torchBearer)) bearerOnSide = true;
+            }
+
+            if (bearerOnSide && meshes[state.torchBearer]) {
+                const bearer = meshes[state.torchBearer];
+                const handOffsetX = (state.torch === 'left') ? 0.5 : -0.5;
+                torchMesh.position.set(
+                    bearer.position.x + handOffsetX,
+                    bearer.position.y + 0.5,
+                    bearer.position.z + 0.3
+                );
+            } else {
+                if (state.torch === 'left') {
+                    torchMesh.position.set(LEFT_WAIT_X + 2, 2.0, 0); // Meşale de yukarıda
+                } else {
+                    torchMesh.position.set(RIGHT_WAIT_X - 2, 2.0, 0);
+                }
+            }
+        }
+    }
+
+    function checkWin() {
+        if (state.left.length === 0) {
+            const modal = document.getElementById('end-modal');
+            const title = document.getElementById('end-title');
+            const msg = document.getElementById('end-msg');
+            modal.classList.add('active');
+            if (state.time <= 17) {
+                title.innerText = "MÜKEMMEL ZAFER!";
+                title.style.color = "#4ade80";
+                msg.innerHTML = `Efsanevi bir strateji!<br>Herkesi tam <strong>${state.time}</strong> dakikada geçirdin.`;
+            } else {
+                title.innerText = "BAŞARISIZ OLDUNUZ :(";
+                title.style.color = "#ef4444";
+                msg.innerHTML = `Süre: <strong>${state.time}</strong> dk.<br>Daha kısa sürede bitirebilirdiniz.`;
+            }
+        }
+    }
+
+    function resetGame() {
+        state = { left: [0, 1, 2, 3], right: [], torch: 'left', torchBearer: null, time: 0, selected: [], animating: false, active: true };
+        document.getElementById('end-modal').classList.remove('active');
+        updatePositions(true);
+        updateUI();
+    }
+
+    function animate() {
+        requestAnimationFrame(animate);
+        const time = Date.now() * 0.001;
+
+        if (waterMesh) {
+            if (waterMesh.material.normalMap) {
+                waterMesh.material.normalMap.offset.x += 0.0005; 
+                waterMesh.material.normalMap.offset.y += 0.0002;
+            }
+            const pos = waterMesh.geometry.attributes.position;
+            const orig = waterMesh.userData.originalPos;
+            for(let i=0; i<pos.count; i++) {
+                const x = orig[i*3];
+                const y = orig[i*3+1];
+                const z = Math.sin(x * 0.1 + time * 0.5) * 0.5 + 
+                          Math.sin((x + y) * 0.05 + time * 0.2) * 0.3;
+                pos.setZ(i, z);
+            }
+            pos.needsUpdate = true;
+            waterMesh.geometry.computeVertexNormals();
+        }
+
+        Object.keys(meshes).forEach(key => {
+            const id = parseInt(key);
+            const m = meshes[key];
+            const isSelected = state.selected.includes(id);
+            const body = m.children[0];
+
+            // Position Logic (Idle)
+            if (!state.animating) {
+                const baseHeight = 0.5; // Karakterler arazinin üzerinde
+                const liftHeight = isSelected ? 0.5 : 0;
+                const bob = Math.sin(time * 5 + id) * 0.05;
+                m.position.y = baseHeight + liftHeight + bob;
+            }
+
+            // Glow Logic
+            const dist = m.position.distanceTo(torchMesh.position);
+            let targetIntensity = 0.6;
+            
+            if (dist < 8) {
+                targetIntensity += Math.pow(1 - (dist / 8), 2) * 0.8;
+            }
+
+            if (isSelected) {
+                targetIntensity += 1.0 + Math.sin(time * 15) * 0.5; // Pulsing
+                
+                const halo = m.getObjectByName('halo');
+                if (halo) halo.rotation.z += 0.05;
+            }
+
+            body.material.emissiveIntensity = targetIntensity;
+        });
+
+        if (torchMesh) {
+            torchMesh.userData.light.intensity = 2 + Math.random() * 0.5;
+            const s = 1 + Math.sin(time * 10) * 0.1;
+            torchMesh.userData.core.scale.set(s,s,s);
+        }
+
+        if (fireflies) {
+            const positions = fireflies.geometry.attributes.position.array;
+            const speeds = fireflies.geometry.attributes.speed.array;
+            for(let i=0; i<speeds.length; i++) {
+                positions[i*3+1] += speeds[i]; 
+                positions[i*3] += Math.sin(time + i)*0.02;
+                if (positions[i*3+1] > 20) positions[i*3+1] = 0;
+            }
+            fireflies.geometry.attributes.position.needsUpdate = true;
+        }
+
+        if (moonGlow) moonGlow.material.opacity = 0.3 + Math.sin(time)*0.05;
+
+        renderer.render(scene, camera);
+    }
+
+    function onResize() {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    init();
+</script>
+</body>
+</html>
